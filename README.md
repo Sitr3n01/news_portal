@@ -57,7 +57,7 @@ A production system for a real client, built and operated end to end: data model
 - Unified login with Google (own OAuth flow, ID token verified with `google-auth`), e-mail verification, code-based password reset, lockout with django-axes, and Cloudflare Turnstile on public forms.
 
 **Operations on a small VPS**
-- Docker Compose (Nginx, Gunicorn, PostgreSQL 16) on a 1 vCPU / 4 GB VPS behind Cloudflare.
+- Docker Compose (Nginx, Gunicorn, PostgreSQL 16) on a 1 vCPU / 4 GB VPS.
 - Pull-based deploys: a manual GitHub Actions workflow runs the checks, waits for approval on the `production` environment and moves the `production-approved` tag. The VPS polls that tag over HTTPS and deploys itself: database backup, build, migrate, eight health checks. CI holds no server credentials and nothing connects in.
 - Found and fixed a deploy that had been retrying in a loop for two months and Docker images that grew quadratically with database dumps: the build cache went from **23.95 GB to 442 MB**. Write-up in [`docs/MAINTENANCE_HISTORY.md`](docs/MAINTENANCE_HISTORY.md).
 
@@ -102,8 +102,7 @@ A production system for a real client, built and operated end to end: data model
 
 ```mermaid
 flowchart TD
-    users([Visitors and the client team]) --> cf[Cloudflare]
-    cf --> nginx
+    users([Visitors and the client team]) --> nginx
     subgraph vps[VPS · Docker Compose]
         nginx[Nginx] --> app[Gunicorn · Django 5.2 + Wagtail 7.4]
         app --> db[(PostgreSQL 16)]
@@ -146,7 +145,7 @@ Both public sites are served by the same Django project. Nginx maps each domain 
 | Front end | Django templates, HTMX, Alpine.js, Tailwind CSS, GSAP 3.15 (ScrollTrigger, SplitText), three.js r186 |
 | Admin | Django Unfold and the Wagtail admin, unified as the Newsroom panel |
 | Security | django-csp (nonces), django-axes, bleach, Cloudflare Turnstile, google-auth |
-| Infrastructure | Docker Compose, Nginx, Gunicorn, WhiteNoise, Let's Encrypt, Cloudflare, Sentry |
+| Infrastructure | Docker Compose, Nginx, Gunicorn, WhiteNoise, Let's Encrypt, Sentry |
 | CI/CD | GitHub Actions, CodeQL, Dependabot, detect-secrets, pip-audit, uv-compiled lock files |
 
 ## Getting started

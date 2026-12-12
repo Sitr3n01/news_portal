@@ -10,6 +10,9 @@ IMAGE_PRUNE_UNTIL="${IMAGE_PRUNE_UNTIL:-48h}"
 BUILDER_PRUNE_UNTIL="${BUILDER_PRUNE_UNTIL:-48h}"
 CONTAINER_PRUNE_UNTIL="${CONTAINER_PRUNE_UNTIL:-24h}"
 JOURNAL_VACUUM_TIME="${JOURNAL_VACUUM_TIME:-14d}"
+CERT_HOST="${CERT_HOST:-komuniki.com.br}"      # o certificado cobre os quatro nomes
+CERT_CONNECT="${CERT_CONNECT:-127.0.0.1:443}"
+CERT_ALERT_DAYS="${CERT_ALERT_DAYS:-14}"       # o mesmo ALERT_DAYS do kellysys-cert-renew
 
 log() {
     printf '[%s] %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*"
@@ -32,6 +35,30 @@ cd "${PROJECT_DIR}"
 
 [[ -f ".env.prod" ]] || fail ".env.prod not found in ${PROJECT_DIR}"
 [[ -f "${COMPOSE_FILE}" ]] || fail "${COMPOSE_FILE} not found"
+
+# O kellysys-cert-renew já falha quando o certificado está para vencer. Esta
+# conferência repete o aviso todo dia, para o caso de o timer dele não estar
+# instalado ou ter parado. Ela não interrompe a limpeza: só marca a manutenção
+# como falha no fim.
+cert_warning=""
+if command -v openssl >/dev/null 2>&1; then
+    cert_end="$(
+        timeout 15 openssl s_client -connect "${CERT_CONNECT}" -servername "${CERT_HOST}" </dev/null 2>/dev/null \
+            | openssl x509 -noout -enddate 2>/dev/null \
+            | cut -d= -f2
+    )" || true
+    cert_epoch="$(date -u -d "${cert_end:-invalid}" +%s 2>/dev/null)" || cert_epoch=""
+    if [[ -z "${cert_epoch}" ]]; then
+        cert_warning="could not read the TLS certificate served on ${CERT_CONNECT} for ${CERT_HOST}"
+    elif (( cert_epoch <= $(date -u +%s) )); then
+        cert_warning="the TLS certificate for ${CERT_HOST} expired on ${cert_end}; run kellysys-cert-renew"
+    elif (( cert_epoch - $(date -u +%s) < CERT_ALERT_DAYS * 86400 )); then
+        cert_warning="the TLS certificate for ${CERT_HOST} expires within ${CERT_ALERT_DAYS} days (${cert_end}); run kellysys-cert-renew"
+    else
+        log "TLS certificate for ${CERT_HOST} valid until ${cert_end}"
+    fi
+    [[ -z "${cert_warning}" ]] || log "WARNING: ${cert_warning}"
+fi
 
 log "Cleaning expired Django sessions"
 compose exec -T web python manage.py clearsessions
@@ -73,5 +100,7 @@ fi
 
 log "Docker disk usage after maintenance"
 docker system df
+
+[[ -z "${cert_warning}" ]] || fail "${cert_warning}"
 
 log "Maintenance completed successfully"

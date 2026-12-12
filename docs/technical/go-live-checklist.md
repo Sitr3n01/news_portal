@@ -25,6 +25,8 @@ Use este checklist antes de publicar uma mudança em produção ou reconfigurar 
 - [ ] Os quatro domínios resolvem para a VPS ou para o proxy Cloudflare esperado.
 - [ ] Certificado Let's Encrypt cobre `komuniki.com.br`, `www.komuniki.com.br`, `kellyfarias.com.br`, `www.kellyfarias.com.br`.
 - [ ] `docker compose -p kellysys -f docker/docker-compose.prod.yml exec -T nginx nginx -t` passa.
+- [ ] `kellysys-cert-renew.timer` está ativo e `sudo /usr/local/sbin/kellysys-cert-renew` termina sem erro.
+- [ ] `docker compose -p kellysys -f docker/docker-compose.prod.yml --profile tools run --rm certbot renew --webroot --webroot-path=/var/www/certbot --dry-run` passa.
 - [ ] HTTP redireciona para HTTPS, exceto challenge ACME.
 - [ ] `kellyfarias.com.br/` redireciona para `/news/`.
 

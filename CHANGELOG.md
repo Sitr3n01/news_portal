@@ -38,6 +38,12 @@ the same tag (see [CONTRIBUTING.md](CONTRIBUTING.md#releases)).
   ([#65](https://github.com/Sitr3n01/news_portal/pull/65)).
 
 ### Fixed
+- The Let's Encrypt certificate renews itself. Nothing did before: the compose
+  `certbot` service only runs when called, so the certificate issued by hand
+  expired after 90 days. `kellysys-cert-renew`, run twice a day by a systemd
+  timer, renews it through the webroot when 30 days or fewer remain and reloads
+  Nginx; it and the daily maintenance fail when the served certificate is less
+  than 14 days from expiry ([#89](https://github.com/Sitr3n01/news_portal/pull/89)).
 - Long words in Komuniki titles and course cards break at a syllable, with a
   hyphen, instead of mid-word; the English course title no longer splits as
   "COMMUNICATIO / N" ([#70](https://github.com/Sitr3n01/news_portal/pull/70)).

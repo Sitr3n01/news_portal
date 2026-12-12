@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Renova o certificado Let's Encrypt dos quatro domínios e recarrega o Nginx.
+#
+# Até aqui nada renovava: o serviço certbot do compose fica no perfil `tools` e
+# só roda quando alguém o chama, então o certificado emitido à mão vencia com os
+# dois sites no ar. O Let's Encrypt também não manda mais e-mail de vencimento,
+# por isso o aviso sai daqui: o script termina com erro (e o serviço fica
+# "failed" no systemd) quando o certificado que o Nginx serve vence em menos de
+# ALERT_DAYS.
+#
+# Roda a cada 12 h pelo kellysys-cert-renew.timer (docs/technical/secure-deploy.md).
+# Fora da janela de RENEW_DAYS ele só confere a validade, sem subir o certbot.
+
+PROJECT_DIR="${PROJECT_DIR:-/opt/kelly_sys}"
+COMPOSE_PROJECT="${COMPOSE_PROJECT:-kellysys}"
+COMPOSE_FILE="${COMPOSE_FILE:-docker/docker-compose.prod.yml}"
+LOCK_FILE="${LOCK_FILE:-/var/lock/kellysys-cert-renew.lock}"
+CERT_HOST="${CERT_HOST:-komuniki.com.br}"      # o certificado cobre os quatro nomes
+CERT_CONNECT="${CERT_CONNECT:-127.0.0.1:443}"
+RENEW_DAYS="${RENEW_DAYS:-30}"                 # a mesma janela do certbot
+ALERT_DAYS="${ALERT_DAYS:-14}"
+
+log() {
+    printf '[%s] %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*"
+}
+
+fail() {
+    log "ERROR: $*"
+    exit 1
+}
+
+compose() {
+    docker compose -p "${COMPOSE_PROJECT}" -f "${COMPOSE_FILE}" "$@"
+}
+
+# Segundos até o vencimento do certificado que o Nginx serve de fato, e não do
+# arquivo no volume: um certificado renovado sem reload continua vencendo.
+served_cert_seconds_left() {
+    local end_date end_epoch
+    end_date="$(
+        timeout 15 openssl s_client -connect "${CERT_CONNECT}" -servername "${CERT_HOST}" </dev/null 2>/dev/null \
+            | openssl x509 -noout -enddate 2>/dev/null \
+            | cut -d= -f2
+    )" || true
+    [[ -n "${end_date}" ]] || return 1
+    end_epoch="$(date -u -d "${end_date}" +%s)" || return 1
+    echo $(( end_epoch - $(date -u +%s) ))
+}
+
+describe() {
+    local seconds="$1"
+    if (( seconds <= 0 )); then
+        echo "expired $(( -seconds / 3600 )) h ago"
+    else
+        echo "expires in $(( seconds / 86400 )) days"
+    fi
+}
+
+exec 9>"${LOCK_FILE}"
+flock -n 9 || fail "another certificate renewal is already running"
+
+[[ "$(id -u)" -eq 0 ]] || fail "run this script as root via sudo"
+command -v openssl >/dev/null 2>&1 || fail "openssl not found"
+cd "${PROJECT_DIR}"
+[[ -f "${COMPOSE_FILE}" ]] || fail "${COMPOSE_FILE} not found"
+
+seconds="$(served_cert_seconds_left)" || fail "could not read the certificate served on ${CERT_CONNECT} for ${CERT_HOST}"
+log "Served certificate for ${CERT_HOST}: $(describe "${seconds}")"
+
+if (( seconds > RENEW_DAYS * 86400 )); then
+    log "Outside the ${RENEW_DAYS}-day renewal window; nothing to renew"
+    exit 0
+fi
+
+# --webroot na linha de comando vale para a renovação e fica gravado na
+# configuração dela. Sem ele, um certificado emitido com --standalone tenta
+# abrir a porta 80, que é do Nginx, e falha.
+log "Renewing through the webroot challenge"
+compose --profile tools run --rm certbot renew --non-interactive \
+    --webroot --webroot-path=/var/www/certbot
+
+# Recarrega mesmo quando o certbot diz que não havia nada a renovar: é o caso
+# de um certificado já renovado no volume que o Nginx ainda não leu.
+log "Validating and reloading Nginx"
+compose exec -T nginx nginx -t
+compose exec -T nginx nginx -s reload
+sleep 2
+
+seconds="$(served_cert_seconds_left)" || fail "could not read the certificate served after the reload"
+log "Served certificate after renewal: $(describe "${seconds}")"
+(( seconds > ALERT_DAYS * 86400 )) \
+    || fail "the renewal did not take effect: the served certificate $(describe "${seconds}"); see the certbot output above"
+
+log "Certificate renewal completed successfully"

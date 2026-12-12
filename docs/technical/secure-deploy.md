@@ -42,6 +42,7 @@ git pull --ff-only origin master
 install -o root -g root -m 0755 scripts/deploy/kellysys-deploy /usr/local/sbin/kellysys-deploy
 install -o root -g root -m 0755 scripts/deploy/kellysys-deploy-approved /usr/local/sbin/kellysys-deploy-approved
 install -o root -g root -m 0755 scripts/deploy/kellysys-maintenance /usr/local/sbin/kellysys-maintenance
+install -o root -g root -m 0755 scripts/deploy/kellysys-cert-renew /usr/local/sbin/kellysys-cert-renew
 ```
 
 Crie um timer para a VPS procurar commits aprovados:
@@ -117,6 +118,44 @@ EOF
 systemctl daemon-reload
 systemctl enable --now kellysys-maintenance.timer
 systemctl start kellysys-maintenance.service
+```
+
+Crie o timer de renovacao do certificado. Sem ele nada renova o Let's Encrypt:
+o servico `certbot` do compose so roda quando chamado, e o certificado vence em
+90 dias. A cada 12 h o `kellysys-cert-renew` le o certificado que o Nginx serve;
+com 30 dias ou menos restantes, roda `certbot renew` pelo webroot e recarrega o
+Nginx. Ele termina com erro quando o certificado servido vence em menos de 14
+dias, e o servico fica `failed`. Detalhes em [DEPLOY.md](DEPLOY.md#4-tls-com-lets-encrypt).
+
+```bash
+cat >/etc/systemd/system/kellysys-cert-renew.service <<'EOF'
+[Unit]
+Description=Renew the KellySys Let's Encrypt certificate
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/kellysys-cert-renew
+EOF
+
+cat >/etc/systemd/system/kellysys-cert-renew.timer <<'EOF'
+[Unit]
+Description=Renew the KellySys Let's Encrypt certificate twice a day
+
+[Timer]
+OnCalendar=*-*-* 04,16:40:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
+systemctl daemon-reload
+systemctl enable --now kellysys-cert-renew.timer
+systemctl start kellysys-cert-renew.service
+journalctl -u kellysys-cert-renew.service -n 20 --no-pager
 ```
 
 ## 2.1 Deploy que falha nao reentra em loop

@@ -146,22 +146,60 @@ docker run --rm -p 80:80 \
   -d kellyfarias.com.br -d www.kellyfarias.com.br
 ```
 
-Depois que o Nginx estiver no ar, renovações podem usar webroot pelo compose:
-
-```bash
-docker compose -p kellysys -f docker/docker-compose.prod.yml \
-  --profile tools run --rm certbot certonly \
-  --webroot --webroot-path=/var/www/certbot \
-  --email seu-email@dominio.com --agree-tos --no-eff-email \
-  -d komuniki.com.br -d www.komuniki.com.br \
-  -d kellyfarias.com.br -d www.kellyfarias.com.br
-```
-
 Depois valide e suba o Nginx:
 
 ```bash
 docker compose -p kellysys -f docker/docker-compose.prod.yml up -d nginx
 docker compose -p kellysys -f docker/docker-compose.prod.yml exec -T nginx nginx -t
+```
+
+### Renovação automática
+
+O certificado vale 90 dias, e o serviço `certbot` do compose fica no perfil
+`tools`: ele só roda quando alguém o chama. Quem renova é o
+`kellysys-cert-renew`, instalado na seção 5 com o timer descrito em
+[secure-deploy.md](secure-deploy.md). A cada 12 h ele lê o certificado que o
+Nginx serve em `127.0.0.1:443`; quando faltam 30 dias ou menos, chama o
+`certbot renew` pelo webroot e recarrega o Nginx.
+
+O Let's Encrypt não manda mais e-mail de vencimento. O aviso fica no próprio
+servidor: o `kellysys-cert-renew` termina com erro quando o certificado servido
+vence em menos de 14 dias, e o `kellysys-maintenance` repete essa conferência
+todo dia. Os dois aparecem em `systemctl --failed` e no journal.
+
+Para renovar à mão (certificado vencido ou timer parado):
+
+```bash
+sudo /usr/local/sbin/kellysys-cert-renew
+```
+
+Antes de o script estar instalado, os mesmos passos a partir de `/opt/kelly_sys`:
+
+```bash
+docker compose -p kellysys -f docker/docker-compose.prod.yml \
+  --profile tools run --rm certbot renew \
+  --webroot --webroot-path=/var/www/certbot
+docker compose -p kellysys -f docker/docker-compose.prod.yml exec -T nginx nginx -t
+docker compose -p kellysys -f docker/docker-compose.prod.yml exec -T nginx nginx -s reload
+```
+
+O `--webroot` na linha de comando também fica gravado na configuração da
+renovação. Sem ele, um certificado emitido com `--standalone`, como o primeiro
+acima, tenta abrir a porta 80, que é do Nginx, e a renovação falha. Para testar
+sem emitir nada, acrescente `--dry-run` ao `renew`.
+
+### Incluir um domínio
+
+Com o Nginx no ar, emita de novo pelo webroot com a lista completa de nomes:
+
+```bash
+docker compose -p kellysys -f docker/docker-compose.prod.yml \
+  --profile tools run --rm certbot certonly --expand \
+  --webroot --webroot-path=/var/www/certbot \
+  --email seu-email@dominio.com --agree-tos --no-eff-email \
+  -d komuniki.com.br -d www.komuniki.com.br \
+  -d kellyfarias.com.br -d www.kellyfarias.com.br
+docker compose -p kellysys -f docker/docker-compose.prod.yml exec -T nginx nginx -s reload
 ```
 
 ---
@@ -175,12 +213,14 @@ cd /opt/kelly_sys
 sudo install -o root -g root -m 0755 scripts/deploy/kellysys-deploy /usr/local/sbin/kellysys-deploy
 sudo install -o root -g root -m 0755 scripts/deploy/kellysys-deploy-approved /usr/local/sbin/kellysys-deploy-approved
 sudo install -o root -g root -m 0755 scripts/deploy/kellysys-maintenance /usr/local/sbin/kellysys-maintenance
+sudo install -o root -g root -m 0755 scripts/deploy/kellysys-cert-renew /usr/local/sbin/kellysys-cert-renew
 ```
 
 Configure os timers conforme [secure-deploy.md](secure-deploy.md):
 
 - `kellysys-approved-deploy.timer`: procura a tag `production-approved` e roda deploy.
-- `kellysys-maintenance.timer`: limpa sessões, estatísticas, imagens/containers antigos e journal.
+- `kellysys-maintenance.timer`: limpa sessões, estatísticas, imagens/containers antigos e journal, e avisa se o certificado TLS está para vencer.
+- `kellysys-cert-renew.timer`: renova o certificado Let's Encrypt e recarrega o Nginx (seção 4).
 
 Teste manual:
 
@@ -322,6 +362,13 @@ sudo systemctl status kellysys-maintenance.timer --no-pager
 sudo journalctl -u kellysys-maintenance.service -n 80 --no-pager
 ```
 
+Renovação do certificado:
+
+```bash
+sudo systemctl status kellysys-cert-renew.timer --no-pager
+sudo journalctl -u kellysys-cert-renew.service -n 40 --no-pager
+```
+
 Não execute `docker volume prune` em produção.
 
 ---
@@ -353,7 +400,7 @@ Esperado:
 | `web` | Django/Gunicorn, 3 workers, 2 threads |
 | `db` | PostgreSQL 16 |
 | `nginx` | TLS, proxy reverso, estáticos, mídia, `/protected/` |
-| `certbot` | Emissão/renovação de certificado |
+| `certbot` | Emissão e renovação do certificado (perfil `tools`; o `kellysys-cert-renew` o chama) |
 
 Documentos relacionados:
 

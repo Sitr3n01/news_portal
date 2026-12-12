@@ -14,7 +14,7 @@ beautifulsoup4==4.15.0
     # via wagtail
 bleach==6.4.0
     # via -r requirements/base.in
-certifi==2026.7.22
+certifi==2026.11.20
     # via
     #   httpcore
     #   httpx
@@ -33,7 +33,7 @@ defusedxml==0.7.1
     # via willow
 detect-secrets==1.5.0
     # via -r requirements/development.in
-django==5.2.17
+django==5.2.20
     # via
     #   -r requirements/base.in
     #   django-appconf
@@ -75,7 +75,7 @@ django-htmx==1.29.0
     # via -r requirements/base.in
 django-imagekit==6.1.1
     # via -r requirements/base.in
-django-modelcluster==6.5
+django-modelcluster==6.5.1
     # via
     #   -r requirements/base.in
     #   wagtail
@@ -95,7 +95,7 @@ django-treebeard==5.3.1
     # via wagtail
 django-unfold==0.87.0
     # via -r requirements/base.in
-djangorestframework==3.18.1
+djangorestframework==3.18.3
     # via wagtail
 draftjs-exporter==5.2.0
     # via wagtail
@@ -107,13 +107,13 @@ faker==40.40.0
     # via factory-boy
 filetype==1.2.0
     # via willow
-google-auth==2.60.0
+google-auth==2.63.5
     # via -r requirements/base.in
 h11==0.16.0
     # via httpcore
 httpcore==1.0.9
     # via httpx
-httpx==0.28.1
+httpx==0.29.0
     # via -r requirements/base.in
 idna==3.20
     # via
@@ -134,7 +134,7 @@ packaging==26.3
     #   pytest
 pilkit==3.0
     # via django-imagekit
-pillow==12.3.0
+pillow==13.0.0
     # via
     #   -r requirements/base.in
     #   pilkit
@@ -146,11 +146,11 @@ pluggy==1.6.0
     # via
     #   pytest
     #   pytest-cov
-psycopg==3.3.6
+psycopg==3.3.10
     # via -r requirements/base.in
-psycopg-binary==3.3.6 ; implementation_name != 'pypy'
+psycopg-binary==3.3.10 ; implementation_name != 'pypy'
     # via psycopg
-pyasn1==0.6.4
+pyasn1==0.6.5
     # via pyasn1-modules
 pyasn1-modules==0.4.2
     # via google-auth
@@ -172,9 +172,9 @@ requests==2.34.2
     # via
     #   detect-secrets
     #   wagtail
-ruff==0.16.10
+ruff==0.17.7
     # via -r requirements/development.in
-soupsieve==2.10
+soupsieve==4.1.4
     # via beautifulsoup4
 sqlparse==0.6.0
     # via
@@ -198,7 +198,7 @@ tzdata==2026.5 ; sys_platform == 'win32'
     #   psycopg
 urllib3==2.8.0
     # via requests
-wagtail==7.4.3
+wagtail==7.4.5
     # via -r requirements/base.in
 webencodings==0.6.1
     # via

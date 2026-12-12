@@ -47,6 +47,13 @@ the same tag (see [CONTRIBUTING.md](CONTRIBUTING.md#releases)).
   ([#57](https://github.com/Sitr3n01/news_portal/pull/57)).
 
 ### Security
+- Django 5.2.20, Pillow 13.0.0, Django REST Framework 3.18.3, certifi
+  2026.11.20, pyasn1 0.6.5 and soupsieve 4.1.4 close the 63 advisories
+  `pip-audit` reported in six packages; Wagtail 7.4.5, psycopg 3.3.10, httpx
+  0.29.0, google-auth 2.63.5, django-modelcluster 6.5.1 and ruff 0.17.7 come
+  along. The locks are compiled with uv as before, so the platform markers
+  (such as `tzdata` on Windows) stay; it replaces Dependabot's #79, #80, #83,
+  #84, #86 and #88 ([#90](https://github.com/Sitr3n01/news_portal/pull/90)).
 - The CSS build forces `postcss-selector-parser` 7.1.6 under Tailwind 3.4,
   which closes a medium Dependabot alert (quadratic selector parsing); the
   compiled CSS is unchanged ([#73](https://github.com/Sitr3n01/news_portal/pull/73)).

@@ -8,7 +8,9 @@
 # --python-version 3.12 é a versão da imagem de produção (docker/Dockerfile).
 
 # Série 5.2 LTS (suporte até abril de 2028). A 6.x fica para uma migração planejada.
-Django>=5.2,<6.0
+# Piso na 5.2.20: a primeira da série sem os avisos de segurança que o pip-audit
+# do CI aponta (dezembro de 2026).
+Django>=5.2.20,<6.0
 psycopg[binary]>=3.1
 # Pinado: templates/admin/nav_sidebar.html copia o markup interno do Unfold
 # (drawer + backdrop mobile). A partir de 0.88 o Unfold reescreveu a sidebar
@@ -16,7 +18,8 @@ psycopg[binary]>=3.1
 # sobrepor o conteúdo. Ao atualizar, re-sincronizar o override antes de subir o pin.
 django-unfold==0.87.0
 django-htmx>=1.28.0
-Pillow>=12.2.0
+# Piso na 13.0.0: a 12.x tem avisos de segurança sem correção na própria série.
+Pillow>=13.0.0
 django-imagekit>=5.0
 whitenoise>=6.12.0
 django-environ>=0.11

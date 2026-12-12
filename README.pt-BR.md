@@ -57,7 +57,7 @@ A [Komuniki](https://komuniki.com.br) é uma escola de comunicação, artes e li
 - Login unificado com Google (fluxo OAuth próprio, ID token validado com `google-auth`), verificação de e-mail, troca de senha por código, bloqueio por tentativas com django-axes e Cloudflare Turnstile nos formulários públicos.
 
 **Operação numa VPS pequena**
-- Docker Compose (Nginx, Gunicorn, PostgreSQL 16) numa VPS de 1 vCPU e 4 GB, atrás do Cloudflare.
+- Docker Compose (Nginx, Gunicorn, PostgreSQL 16) numa VPS de 1 vCPU e 4 GB.
 - Deploy puxado pela VPS: um workflow manual do GitHub Actions roda as verificações, espera a aprovação do environment `production` e move a tag `production-approved`. A VPS consulta essa tag por HTTPS e faz o deploy sozinha: backup do banco, build, migrate e oito healthchecks. O CI não guarda credencial do servidor e nada se conecta a ele.
 - Diagnóstico e correção de um deploy que ficou dois meses repetindo em loop e de imagens Docker que cresciam de forma quadrática com os dumps do banco: o cache de build caiu de **23,95 GB para 442 MB**. Relato em [`docs/MAINTENANCE_HISTORY.md`](docs/MAINTENANCE_HISTORY.md).
 
@@ -102,8 +102,7 @@ A [Komuniki](https://komuniki.com.br) é uma escola de comunicação, artes e li
 
 ```mermaid
 flowchart TD
-    users([Visitantes e equipe da cliente]) --> cf[Cloudflare]
-    cf --> nginx
+    users([Visitantes e equipe da cliente]) --> nginx
     subgraph vps[VPS · Docker Compose]
         nginx[Nginx] --> app[Gunicorn · Django 5.2 + Wagtail 7.4]
         app --> db[(PostgreSQL 16)]
@@ -146,7 +145,7 @@ Os dois sites públicos saem do mesmo projeto Django. O Nginx associa cada domí
 | Front-end | Templates Django, HTMX, Alpine.js, Tailwind CSS, GSAP 3.15 (ScrollTrigger, SplitText), three.js r186 |
 | Admin | Django Unfold e o admin do Wagtail, unificados no painel Newsroom |
 | Segurança | django-csp (nonce), django-axes, bleach, Cloudflare Turnstile, google-auth |
-| Infraestrutura | Docker Compose, Nginx, Gunicorn, WhiteNoise, Let's Encrypt, Cloudflare, Sentry |
+| Infraestrutura | Docker Compose, Nginx, Gunicorn, WhiteNoise, Let's Encrypt, Sentry |
 | CI/CD | GitHub Actions, CodeQL, Dependabot, detect-secrets, pip-audit, locks gerados com uv |
 
 ## Como rodar
